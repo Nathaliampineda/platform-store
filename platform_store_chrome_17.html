@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Platform Store — Helping With Flags</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #f0f2f5; font-family: Arial, sans-serif; }
+#root { width: 100%; height: 100vh; }
+input, button, select, textarea { font-family: Arial, sans-serif; }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=number] { -moz-appearance: textfield; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useCallback, useRef } = React;
+
+// ─── DATA ────────────────────────────────────────────────────────────────────
+
+const NAV_ITEMS = [
+ { label: "Team Dashboard" }, { label: "Customers" }, { label: "Holidays" },
+ { label: "Routes" }, { label: "Email" },
+ { label: "Platform Store", id: "store" },
+ { label: "My Orders", id: "orders" },
+ { label: "Settings" },
+];
+
+const INIT_ORDERS = [
+ { id: "#1047", name: "Growth Kit", sub: "Bundle", price: 249, status: "Production", dot: "#e8a020", isDigital: false },
+ { id: "#1046", name: "QR Postcard (250)", sub: "Print 250 qty", price: 60, status: "Shipped", dot: "#1a3a6b", isDigital: false },
+ { id: "#1038", name: "Custom Door Hanger", sub: "Custom design", price: 149, status: "Proof Review", dot: "#c0392b", isDigital: false },
+ { id: "#1029", name: "Renewal Series", sub: "Digital", price: 35, status: "Delivered", dot: "#27ae60", isDigital: true },
+];
+
+const INIT_CART = [
+ { id: "g1", name: "Growth Kit", sub: "Bundle 7 items", price: 249, perso: false },
+ { id: "g2", name: "QR Postcard (250)", sub: "Print 250 qty", price: 60, perso: true },
+];
+
+const FLAG_PRODUCTS = [
+ { key: "fn", label: "USA Waterproof Nylon", origin: "USA Made ", desc: "200D UV-resistant nylon, brass grommets, all-weather outdoor use", badge: "POPULAR", badgeColor: "#e8a020", headerBg: "#1a3a6b", sepia: false,
+ img: "data:image/jpeg;base64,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",
+ sizes: { "3x5": { price50:900,price100:1620,price150:2295,ppu50:18,ppu100:16.2,ppu150:15.3 }, "4x6": { price50:1300,price100:2340,price150:3315,ppu50:26,ppu100:23.4,ppu150:22.1 } } },
+ { key: "fc", label: "USA Premium Cotton", origin: "USA Made ", desc: "Heavyweight woven cotton, sewn stripes, dignified traditional choice", badge: "NEW", badgeColor: "#c0392b", headerBg: "#2c4a2e", sepia: true,
+ img: "https://cdn.britannica.com/33/4833-050-F6E415FE/Flag-United-States-of-America.jpg",
+ sizes: { "3x5": { price50:1200,price100:2160,price150:3060,ppu50:24,ppu100:21.6,ppu150:20.4 }, "4x6": { price50:1700,price100:3060,price150:4335,ppu50:34,ppu100:30.6,ppu150:28.9 } } },
+ { key: "in", label: "Economy Nylon", origin: "International ", desc: "150D nylon, standard grommets, good all-weather performance", badge: "VALUE", badgeColor: "#27ae60", headerBg: "#3d5a80",
+ sizes: { "3x5": { price50:600,price100:1080,price150:1530,ppu50:12,ppu100:10.8,ppu150:10.2 }, "4x6": { price50:900,price100:1620,price150:2295,ppu50:18,ppu100:16.2,ppu150:15.3 } } },
+ { key: "ip", label: "Poly Blend", origin: "International ", desc: "Polyester/cotton blend, vibrant printed colors, lightweight", badge: "LOWEST PRICE", badgeColor: "#27ae60", headerBg: "#4a6741",
+ sizes: { "3x5": { price50:450,price100:810,price150:1148,ppu50:9,ppu100:8.1,ppu150:7.65 }, "4x6": { price50:650,price100:1170,price150:1658,ppu50:13,ppu100:11.7,ppu150:11.05 } } },
+ { key: "cu", label: "Curb USA Flags 3x5", origin: "USA Made ", desc: "Heavy-duty curb flags, 3x5 ft, vibrant colors, perfect for street display and events", badge: "USA MADE", badgeColor: "#B22234", headerBg: "#B22234",
+ img: "https://m.media-amazon.com/images/I/81VvMBAeQtL.jpg",
+ sizes: { "3x5": { price50:750,price100:1350,price150:1913,ppu50:15,ppu100:13.5,ppu150:12.75 }, "4x6": { price50:1050,price100:1890,price150:2678,ppu50:21,ppu100:18.9,ppu150:17.85 } } },
+];
+
+const PRINT_PRODUCTS = [
+ { id:"pc1", name:"QR Subscription Postcard", desc:"250 full-color 4x6 postcards with QR sign-up code.", price:60, sub:"Print 250 qty", bg:"#fdf3e0", badge:"Popular" },
+ { id:"pc2", name:"Fridge Magnet - Holiday Schedule", desc:"100 qty, all 2026 holidays. Subscribers keep visible all year.", price:55, sub:"Print 100 qty", bg:"#fbeaf0" },
+ { id:"pc3", name:"Door Hanger (500 qty)", desc:"Pre-punched, branded, QR code. Block canvassing tool.", price:85, sub:"Print 500 qty", bg:"#eaf8ee" },
+ { id:"pc4", name:"Lawn Stake Sign (10 qty)", desc:"18x24 yard signs. Street-level visibility.", price:75, sub:"Print 10 qty", bg:"#feeeee" },
+ { id:"pc5", name:"Coming to Your Street Postcard", desc:"200 qty. Direct mail to non-subscriber homes.", price:48, sub:"Print 200 qty", bg:"#e8f0fb" },
+ { id:"pc6", name:"Welcome Packet (50 qty)", desc:"Folder + welcome letter + magnet + flag care guide.", price:95, sub:"Print 50 qty", bg:"#f0ecfe" },
+];
+
+const DIGITAL_PRODUCTS = [
+ { id:"dg1", name:"Neighborhood Flyer 8.5x11", desc:"Print-ready PDF + editable Canva link.", price:19, sub:"Digital", bg:"#e8f0fb" },
+ { id:"dg2", name:"Nextdoor Post Graphic", desc:"1080x1080 image + caption template.", price:19, sub:"Digital", bg:"#e1f5ee" },
+ { id:"dg3", name:"Yard Sign Template", desc:"Canva-editable 18x24. Print locally.", price:19, sub:"Digital", bg:"#fdf3e0" },
+ { id:"dg4", name:"Holiday Social Pack", desc:"6 posts for Memorial Day, Flag Day, Jul 4, Veterans Day.", price:29, sub:"Digital 6 graphics", bg:"#feeeee" },
+ { id:"dg5", name:"12-Month Content Calendar", desc:"AI-generated marketing plan aligned to flag holidays.", price:29, sub:"Digital", bg:"#f0ecfe" },
+ { id:"dg6", name:"Referral Card Template", desc:"Business-card-sized printable slip.", price:15, sub:"Digital", bg:"#e8f8ee" },
+];
+
+const KITS = [
+ { accent:"#3d5a80", tier:"Entry Level", name:"Starter Growth Kit", price:79, tagline:"Best for clubs just getting started",
+ items:[["5 Social Media Graphics","Facebook & Instagram ready"],["1 Flyer Design","Print + digital"],["1 Postcard Design","Full-color print-ready"],["Editable Canva Templates","Customize anytime"],["Basic Branding Alignment","Logo & colors applied"]],
+ why:"Low cost, high value. Gives clubs immediate tools to start promoting without overwhelming them." },
+ { accent:"#1a3a6b", tier:"Core Package", name:"Subscriber Growth Kit", price:179, priceOld:"was $249", featured:true, tagline:"Everything you need to actively grow subscribers",
+ items:[["10 Social Media Graphics","Campaign-based content"],["2 Flyer Designs","Event + general signup"],["1 Postcard Design","Full-color print-ready"],["1 Yard Sign Design","Street-level visibility"],["Email Campaign Template","Optional but powerful"],["Canva Editable Files","Customize anytime"],["Print-Ready Files","PDF + all formats"]],
+ why:"The sweet spot - clubs get everything they need to grow subscribers both online and offline." },
+ { accent:"#5a3e8a", tier:"Advanced Growth", name:"Campaign Booster Kit", price:299, tagline:"For clubs serious about scaling fast",
+ items:[["20 Social Media Graphics","Full month of content"],["3 Flyer Designs","Multiple audiences"],["2 Postcard Designs","A/B test your messaging"],["2 Yard Sign Designs","Maximum street presence"],["1 Banner Design","Events, schools, main roads"],["Campaign Theme & Messaging","Strategic guidance"],["Priority Customization","Faster turnaround"]],
+ why:"Positions you as a growth partner, not just a design vendor." },
+ { accent:"#B22234", tier:"Seasonal", name:"Event & Recruitment Kit", price:149, tagline:"Focused on in-person growth at events",
+ items:[["2 Flyer Designs","Event-specific messaging"],["1 Banner Design","Perfect for events & schools"],["1 Yard Sign Design","Street-level visibility"],["5 Social Media Event Graphics","Drive event attendance"],["Signup QR Code Integration","Scan-to-subscribe at events"]],
+ why:"Perfect for seasonal pushes - Memorial Day, July 4th, Veterans Day." },
+];
+
+const STATUS_STEPS = ["Placed","Files","Production","Shipped","Delivered"];
+const STATUS_IDX = { Production:2, Shipped:3, Delivered:4, "Proof Review":1, "Brief Submitted":0 };
+const BADGE_CLR = { Production:"#f39c12", Shipped:"#27ae60", Delivered:"#7f8c8d", "Proof Review":"#e67e22", "Brief Submitted":"#2980b9" };
+
+// ─── STYLES ──────────────────────────────────────────────────────────────────
+
+const T = {
+ app: { display:"flex", height:"100vh", fontFamily:"Arial,sans-serif", fontSize:13, background:"#f0f2f5", color:"#333", border:"1px solid #ccc", borderRadius:4, overflow:"hidden" },
+ scroll: { overflowY:"auto", flex:1, padding:14 },
+ btnP: { padding:"6px 13px", background:"#1a3a6b", color:"#fff", border:"none", borderRadius:3, fontSize:10, fontWeight:700, cursor:"pointer", textTransform:"uppercase" },
+ btnS: { padding:"6px 11px", background:"#fff", color:"#1a3a6b", border:"1px solid #1a3a6b", borderRadius:3, fontSize:10, cursor:"pointer", fontWeight:700, textTransform:"uppercase" },
+ btnW: { width:"100%", padding:9, background:"#1a3a6b", color:"#fff", border:"none", borderRadius:3, fontSize:12, fontWeight:700, cursor:"pointer", textTransform:"uppercase" },
+ btnAdd: { width:"100%", padding:"5px 0", fontSize:10, background:"#1a3a6b", color:"#fff", border:"none", borderRadius:2, cursor:"pointer", fontWeight:700, textTransform:"uppercase" },
+ pk: (on) => ({ flex:1, padding:"5px 3px", border: on?"2px solid #1a3a6b":"1px solid #c8cdd8", borderRadius:3, textAlign:"center", cursor:"pointer", background: on?"#e8f0fb":"#fff" }),
+ tab: (on) => ({ padding:"8px 16px", fontSize:11, fontWeight:700, color:on?"#fff":"#666", background:on?"#1a3a6b":"#e0e4ec", border:on?"1px solid #1a3a6b":"1px solid #c8cdd8", borderBottom:"none", cursor:"pointer", textTransform:"uppercase", letterSpacing:".04em", marginRight:3, borderRadius:"3px 3px 0 0" }),
+ badge:(c)=> ({ display:"inline-block", fontSize:8, padding:"2px 5px", borderRadius:2, fontWeight:700, textTransform:"uppercase", background:c, color:"#fff" }),
+};
+
+// ─── MODAL ───────────────────────────────────────────────────────────────────
+
+function Modal({ children, onClose }) {
+ return (
+ <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(0,0,20,.55)", zIndex:1000, display:"flex", alignItems:"center", justifyContent:"center" }}>
+ <div onClick={e => e.stopPropagation()} style={{ background:"#fff", borderRadius:4, border:"1px solid #c8cdd8", width:580, maxHeight:"90vh", overflowY:"auto", position:"relative" }}>
+ <div onClick={onClose} style={{ position:"absolute", top:9, right:11, fontSize:16, cursor:"pointer", color:"#888", width:24, height:24, display:"flex", alignItems:"center", justifyContent:"center", borderRadius:"50%", background:"#f7f8fa", zIndex:5 }}>x</div>
+ {children}
+ </div>
+ </div>
+ );
+}
+
+// ─── FLAG CARD ───────────────────────────────────────────────────────────────
+
+function FlagCard({ product, onAdd, onPreview }) {
+ const [size, setSize] = useState("3x5");
+ const [qty, setQty] = useState(50);
+ const sd = product.sizes[size];
+ const prices = { 50:sd.price50, 100:sd.price100, 150:sd.price150 };
+ const ppus = { 50:sd.ppu50, 100:sd.ppu100, 150:sd.ppu150 };
+ const flagKey = size==="3x5" ? product.key+"3" : product.key+"4";
+
+ return (
+ <div style={{ background:"#fff", border:"1px solid #dde2ea", borderRadius:4, overflow:"hidden" }}>
+ <div style={{ background:product.headerBg, padding:"10px 13px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+ <div>
+ <div style={{ fontSize:12, fontWeight:700, color:"#fff" }}>{product.label}</div>
+ <div style={{ fontSize:9, color:"rgba(255,255,255,.7)" }}>{product.origin}</div>
+ </div>
+ <span style={{ background:product.badgeColor, color:"#fff", fontSize:7, fontWeight:700, padding:"2px 6px", borderRadius:2 }}>{product.badge}</span>
+ </div>
+ <div style={{ position:"relative" }}>
+ {product.img
+ ? <img src={product.img} alt="" style={{ width:"100%", height:100, objectFit:"cover", filter:product.sepia?"sepia(.25)":"none", display:"block" }} />
+ : <div style={{ height:100, background:"#e8f0fb", display:"flex", alignItems:"center", justifyContent:"center", fontSize:48, color:"#1a3a6b" }}>flag</div>
+ }
+ <button onClick={() => onPreview(product)} style={{ position:"absolute", bottom:7, right:7, background:"rgba(0,0,0,.55)", color:"#fff", border:"none", borderRadius:3, padding:"4px 9px", fontSize:9, cursor:"pointer", fontWeight:700 }}>Preview</button>
+ </div>
+ <div style={{ padding:"10px 13px" }}>
+ <div style={{ fontSize:9, color:"#666", marginBottom:8, lineHeight:1.4 }}>{product.desc}</div>
+ <div style={{ fontSize:9, fontWeight:700, color:"#888", textTransform:"uppercase", marginBottom:5 }}>Size</div>
+ <div style={{ display:"flex", gap:6, marginBottom:8 }}>
+ {["3x5","4x6"].map(sz => (
+ <div key={sz} onClick={() => setSize(sz)} style={T.pk(size===sz)}>
+ <div style={{ fontSize:10, fontWeight:700 }}>{sz==="3x5"?"3x5 ft":"4x6 ft"}</div>
+ <div style={{ fontSize:8, color:"#888" }}>{sz==="3x5"?"Standard":"Large"}</div>
+ </div>
+ ))}
+ </div>
+ <div style={{ fontSize:9, fontWeight:700, color:"#888", textTransform:"uppercase", marginBottom:5 }}>Quantity</div>
+ <div style={{ display:"flex", gap:4, marginBottom:8 }}>
+ {[50,100,150].map(q => (
+ <div key={q} onClick={() => setQty(q)} style={T.pk(qty===q)}>
+ <div style={{ fontSize:11, fontWeight:700 }}>{q}</div>
+ <div style={{ fontSize:8, color:"#888", textTransform:"uppercase" }}>flags</div>
+ <div style={{ fontSize:9, fontWeight:700, color:"#1a3a6b", marginTop:2 }}>${prices[q].toLocaleString()}</div>
+ </div>
+ ))}
+ </div>
+ <div style={{ fontSize:9, fontWeight:700, color:"#888", textTransform:"uppercase", marginBottom:4 }}>Custom quantity</div>
+ <div style={{ display:"flex", alignItems:"center", border:"1px solid #c8cdd8", borderRadius:3, overflow:"hidden", width:"fit-content", marginBottom:8 }}>
+ <button onClick={() => setQty(q => Math.max(1, q - 50))} style={{ padding:"5px 10px", background:"#f7f8fa", border:"none", cursor:"pointer", fontSize:14, fontWeight:700, color:"#1a3a6b", lineHeight:1 }}>-</button>
+ <input type="number" value={qty} min={1} onChange={e => setQty(Math.max(1, parseInt(e.target.value)||1))}
+ style={{ width:64, textAlign:"center", padding:"5px 4px", fontSize:12, fontWeight:700, color:"#1a3a6b", border:"none", borderLeft:"1px solid #dde2ea", borderRight:"1px solid #dde2ea", outline:"none" }} />
+ <button onClick={() => setQty(q => q + 50)} style={{ padding:"5px 10px", background:"#f7f8fa", border:"none", cursor:"pointer", fontSize:14, fontWeight:700, color:"#1a3a6b", lineHeight:1 }}>+</button>
+ </div>
+ {qty > 150 && <div style={{ fontSize:9, color:"#27ae60", fontWeight:700, marginBottom:4 }}>Bulk discount applied</div>}
+ <div style={{ fontSize:9, color:"#888", marginBottom:7 }}>{qty} flags · ${(qty<=50?sd.ppu50:qty<=100?sd.ppu100:qty<=150?sd.ppu150:(sd.ppu150*0.85)).toFixed(2)}/flag</div>
+ <button onClick={() => onAdd({ name:`${product.label} ${size} x${qty}`, sub:`Flag pack ${qty} flags`, price:prices[qty], perso:false }, true)}
+ style={T.btnAdd}>Add to Cart · ${prices[qty].toLocaleString()}</button>
+ </div>
+ </div>
+ );
+}
+
+// ─── PRODUCT CARD ────────────────────────────────────────────────────────────
+
+function ProductCard({ p, onAdd }) {
+ return (
+ <div style={{ background:"#fff", border:"1px solid #dde2ea", borderRadius:3, overflow:"hidden" }}>
+ <div style={{ height:80, background:p.bg, display:"flex", alignItems:"center", justifyContent:"center", position:"relative" }}>
+ <div style={{ fontSize:28, color:"#555" }}>+</div>
+ {p.badge && <span style={{ position:"absolute", top:5, left:5, ...T.badge("#e8a020") }}>{p.badge}</span>}
+ <span style={{ position:"absolute", top:5, right:5, ...T.badge("#6b4400") }}>{p.sub.includes("Digital")?"Digital":"Print"}</span>
+ </div>
+ <div style={{ padding:"9px 10px" }}>
+ <div style={{ fontSize:11, fontWeight:700, color:"#1a3a6b", marginBottom:2 }}>{p.name}</div>
+ <div style={{ fontSize:9, color:"#666", marginBottom:7, lineHeight:1.35 }}>{p.desc}</div>
+ <div style={{ fontSize:13, fontWeight:700, color:"#1a3a6b", marginBottom:7 }}>${p.price} <span style={{ fontSize:9, color:"#888", fontWeight:400 }}>{p.sub}</span></div>
+ <button onClick={() => onAdd({ name:p.name, sub:p.sub, price:p.price, perso:false })} style={T.btnAdd}>Add to Cart</button>
+ </div>
+ </div>
+ );
+}
+
+// ─── ORDER TIMELINE ──────────────────────────────────────────────────────────
+
+function Timeline({ order }) {
+ const cur = STATUS_IDX[order.status] ?? 0;
+ if (order.isDigital) return (
+ <div style={{ display:"flex", alignItems:"center", gap:10, background:"#e8f8ee", border:"1px solid #a0d8b0", borderRadius:3, padding:"12px 14px" }}>
+ <div style={{ flex:1 }}>
+ <div style={{ fontSize:12, fontWeight:700, color:"#1a6b3a", marginBottom:2 }}>Digital file ready to download</div>
+ <div style={{ fontSize:10, color:"#555" }}>Your file was delivered instantly after purchase.</div>
+ </div>
+ <button style={{ ...T.btnP, background:"#27ae60" }}>Download Here</button>
+ </div>
+ );
+ return (
+ <div style={{ display:"flex", alignItems:"center", marginBottom:8 }}>
+ {STATUS_STEPS.map((step, i) => (
+ <div key={step} style={{ display:"flex", alignItems:"center", flex: i < STATUS_STEPS.length-1 ? 1 : "none" }}>
+ <div style={{ display:"flex", flexDirection:"column", alignItems:"center" }}>
+ <div style={{ width:20, height:20, borderRadius:"50%", background: i<cur?"#27ae60":i===cur?"#e8a020":"#e0e4ec", color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:8, fontWeight:700, marginBottom:3 }}>
+ {i<cur?"v":i===cur?">":i+1}
+ </div>
+ <div style={{ fontSize:8, color: i<cur?"#27ae60":i===cur?"#e8a020":"#888", fontWeight:700, textTransform:"uppercase", whiteSpace:"nowrap" }}>{step}</div>
+ </div>
+ {i < STATUS_STEPS.length-1 && <div style={{ flex:1, height:2, background:i<cur?"#27ae60":"#e0e4ec", margin:"0 3px", marginBottom:12 }} />}
+ </div>
+ ))}
+ </div>
+ );
+}
+
+// ─── MAIN APP ────────────────────────────────────────────────────────────────
+
+function PlatformStore() {
+ const [screen, setScreen] = useState("store");
+ const [mktTab, setMktTab] = useState("home");
+ const [flagTab, setFlagTab] = useState("flags");
+ const [cart, setCart] = useState(INIT_CART);
+ const [orders, setOrders] = useState(INIT_ORDERS);
+ const [orderFilter, setOrderFilter] = useState("All");
+ const [selectedOrder, setSelectedOrder] = useState(null);
+ const [payMethod, setPayMethod] = useState("cc");
+ const [showSuccess, setShowSuccess] = useState(false);
+ const [lastOrder, setLastOrder] = useState(null);
+ const [toast, setToast] = useState(null);
+ const [showUpsell, setShowUpsell] = useState(false);
+ const [previewProduct, setPreviewProduct] = useState(null);
+ const [showPerso, setShowPerso] = useState(false);
+ const [profile, setProfile] = useState({ name:"Friends of Fairview First Responders", city:"Fairview, TX", phone:"(972) 555-0184", email:"contact@fairviewflags.com", website:"www.helpingwithflags.com/fairview", url:"fairview.hwf.com", address:"921 Katherine Ct, Fairview TX 75069", logoName:"FOFRA_logo.png", logoUploaded:true });
+ const [tagsQty, setTagsQty] = useState(50);
+ const [plaqueQty, setPlaqueQty] = useState(10);
+ const [customItems, setCustomItems] = useState([]);
+ const [showCustomForm, setShowCustomForm] = useState(false);
+ const [customForm, setCustomForm] = useState({ type:"Flyer (8.5x11)", qty:"", format:"Digital only", notes:"" });
+
+ const showToast = (name) => { setToast(name); setTimeout(() => setToast(null), 2500); };
+
+ const addToCart = (item, isFlag) => {
+ setCart(prev => [...prev, { ...item, id:"c"+Date.now(), qty: item.qty || 1 }]);
+ showToast(item.name);
+ if (isFlag) setTimeout(() => setShowUpsell(true), 400);
+ };
+
+ const removeFromCart = (id) => setCart(prev => prev.filter(i => i.id !== id));
+
+ const placeOrder = () => {
+ if (!cart.length) return;
+ const total = cart.reduce((a,i) => a+i.price, 0);
+ const hasDigital = cart.some(i => i.sub && i.sub.toLowerCase().includes("digital"));
+ const allDigital = cart.every(i => i.sub && i.sub.toLowerCase().includes("digital"));
+ const o = { id:"#"+Math.floor(1058+Math.random()*99), name:cart[0].name+(cart.length>1?` +${cart.length-1} more`:""), sub:cart[0].sub, price:total, status:allDigital?"Delivered":"Production", dot:allDigital?"#27ae60":"#e8a020", isDigital:allDigital, hasDigital };
+ setOrders(prev => [o, ...prev]);
+ setLastOrder({ ...o, total });
+ setCart([]);
+ setShowSuccess(true);
+ };
+
+ const go = (s) => { setScreen(s); if (s !== "cart") setShowSuccess(false); };
+
+ const filteredOrders = orders.filter(o => {
+ if (orderFilter === "All") return true;
+ if (orderFilter === "In Progress") return ["Production","Shipped","Proof Review","Brief Submitted"].includes(o.status);
+ if (orderFilter === "Completed") return o.status === "Delivered";
+ if (orderFilter === "Custom") return ["Brief Submitted","Proof Review"].includes(o.status);
+ return true;
+ });
+
+ const tagsPrice = Math.round(tagsQty * 2.5);
+ const plaquePpu = plaqueQty>=50?11.98:plaqueQty>=25?13:14.9;
+ const plaquePrice = Math.round(plaqueQty * plaquePpu);
+
+ return (
+ <div style={T.app}>
+
+ {/* SIDEBAR */}
+ <div style={{ width:162, background:"#1a3a6b", flexShrink:0, display:"flex", flexDirection:"column" }}>
+ <div style={{ background:"#122d56", padding:"8px 10px", display:"flex", alignItems:"center", gap:7, borderBottom:"1px solid rgba(255,255,255,.12)" }}>
+ <div style={{ width:34, height:34, borderRadius:"50%", background:"#e8a020", flexShrink:0, display:"flex", alignItems:"center", justifyContent:"center", fontSize:14, fontWeight:700, color:"#fff" }}>FF</div>
+ <div style={{ fontSize:8, fontWeight:700, color:"#fff", lineHeight:1.3, textTransform:"uppercase" }}>Friends of<br/>Fairview<br/>First Resp.</div>
+ </div>
+ <div style={{ flex:1, overflowY:"auto", padding:"4px 0" }}>
+ {NAV_ITEMS.map(n => (
+ <div key={n.label} onClick={() => n.id && go(n.id)}
+ style={{ display:"flex", alignItems:"center", gap:8, padding:"8px 12px", fontSize:11, color: screen===n.id?"#fff":"rgba(255,255,255,.7)", cursor: n.id?"pointer":"default", borderLeft: screen===n.id?"3px solid #e8a020":"3px solid transparent", background: screen===n.id?"rgba(255,255,255,.14)":"transparent", textTransform:"uppercase", fontWeight:700, letterSpacing:".02em" }}>
+ {n.label}
+ {n.id==="store" && <span style={{ marginLeft:"auto", background:"#e8a020", color:"#fff", fontSize:7, padding:"1px 5px", borderRadius:8, fontWeight:700 }}>New</span>}
+ </div>
+ ))}
+ </div>
+ </div>
+
+ {/* MAIN */}
+ <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", background:"#f0f2f5" }}>
+
+ {/* TOP BAR */}
+ <div style={{ background:"#1a3a6b", height:42, display:"flex", alignItems:"center", justifyContent:"space-between", padding:"0 14px", flexShrink:0 }}>
+ <div style={{ display:"flex", alignItems:"center", gap:9 }}>
+ <span style={{ background:"#e8a020", color:"#fff", fontSize:8, fontWeight:700, padding:"2px 7px", borderRadius:2 }}>No.1 Flag Program Management</span>
+ <span style={{ fontSize:10, color:"rgba(255,255,255,.55)" }}>helpingwithflags.com</span>
+ </div>
+ <span style={{ fontSize:10, color:"rgba(255,255,255,.82)" }}>Nathalia SuperUser</span>
+ </div>
+
+ {/* BREADCRUMB */}
+ <div style={{ background:"#fff", padding:"5px 14px", borderBottom:"1px solid #dde2ea", fontSize:10, color:"#888", display:"flex", gap:4 }}>
+ <span onClick={() => go("store")} style={{ color:"#1a3a6b", cursor:"pointer", fontWeight:700 }}>Home</span>
+ <span>›</span><span style={{ color:"#1a3a6b", fontWeight:700 }}>Platform Store</span>
+ </div>
+
+ {/* PAGE HEADER */}
+ <div style={{ background:"#fff", padding:"11px 14px 0", flexShrink:0 }}>
+ <div style={{ marginBottom:10 }}>
+ <div style={{ fontSize:20, fontWeight:700, color:"#1a3a6b" }}>Platform Store</div>
+ <div style={{ fontSize:10, color:"#666", marginTop:2 }}>Friends Of Fairview — Flags, marketing materials & custom design</div>
+ </div>
+ <div style={{ display:"flex" }}>
+ {[["store","Store Home"],["flags","Flag Supply"],["marketing","Marketing Products"],["cart","Cart & Payment"],["orders","My Orders"]].map(([id,label]) => (
+ <div key={id} onClick={() => go(id)} style={T.tab(screen===id)}>
+ {label}
+ {id==="cart" && cart.length>0 && <span style={{ background:"#e8a020", color:"#fff", fontSize:8, padding:"1px 5px", borderRadius:8, marginLeft:3 }}>{cart.length}</span>}
+ </div>
+ ))}
+ </div>
+ </div>
+ <div style={{ height:4, background:"#1a3a6b", flexShrink:0 }} />
+
+ {/* ══════════════ STORE HOME ══════════════ */}
+ {screen==="store" && (
+ <div style={T.scroll}>
+ {/* BANNER */}
+ <div style={{ borderRadius:4, overflow:"hidden", marginBottom:12, height:320, background:`linear-gradient(90deg,rgba(10,24,60,.82) 0%,rgba(10,24,60,.32) 60%,rgba(10,24,60,.10) 100%),url('https://pimwp.s3-accelerate.amazonaws.com/2022/08/business-growth-e1619011629832.jpg') center 30%/cover no-repeat`, display:"flex", flexDirection:"column", justifyContent:"center", padding:"0 28px" }}>
+<div style={{ fontSize:9, fontWeight:700, background:"#e8a020", color:"#fff", padding:"3px 10px", borderRadius:2, display:"inline-block", marginBottom:10, textTransform:"uppercase", letterSpacing:".06em", width:"fit-content" }}>Platform Store</div>
+ <div style={{ fontSize:28, fontWeight:700, color:"#fff", lineHeight:1.2, marginBottom:8 }}>Everything your club needs</div>
+ <div style={{ fontSize:13, color:"rgba(255,255,255,.85)", marginBottom:20 }}>Flags · Marketing · Custom Design · All in one place</div>
+ <div style={{ display:"flex", gap:10 }}>
+ <div onClick={() => go("flags")} style={{ background:"#e8a020", color:"#fff", borderRadius:3, padding:"8px 18px", fontSize:11, fontWeight:700, cursor:"pointer", textTransform:"uppercase" }}>Shop Flags</div>
+ <div onClick={() => go("marketing")} style={{ background:"rgba(255,255,255,.15)", color:"#fff", border:"1px solid rgba(255,255,255,.4)", borderRadius:3, padding:"8px 18px", fontSize:11, fontWeight:700, cursor:"pointer", textTransform:"uppercase" }}>Marketing Materials</div>
+ </div>
+ </div>
+
+ {/* CLUB PROFILE CARD */}
+ <div style={{ background:"#fff", border:"1px solid #c8d6ee", borderRadius:4, padding:"11px 14px", marginBottom:12, display:"flex", alignItems:"center", gap:14 }}>
+ <div style={{ width:40, height:40, borderRadius:"50%", background:"#e8f0fb", border:"2px solid #c8d6ee", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, fontSize:16, color:"#1a3a6b" }}>P</div>
+ <div style={{ flex:1, minWidth:0 }}>
+ <div style={{ fontSize:9, fontWeight:700, color:"#888", textTransform:"uppercase", letterSpacing:".04em", marginBottom:3 }}>Club's Marketing Profile
+ <span style={{ marginLeft:5, display:"inline-flex", alignItems:"center", justifyContent:"center", width:14, height:14, borderRadius:"50%", background:"#c8d6ee", color:"#1a3a6b", fontSize:8, fontWeight:700, cursor:"default", position:"relative" }}
+ title="Your club name, contact info, logo, and QR code are automatically applied to all marketing products — postcards, flyers, social graphics, and more. Keep this info up to date for accurate print output.">i</span></div>
+ <div style={{ display:"flex", flexWrap:"wrap", gap:"5px 14px" }}>
+ {[["Club",profile.name],["City",profile.city],["Phone",profile.phone],["URL",profile.url]].map(([k,v]) => (
+ <span key={k} style={{ fontSize:10, color:"#333" }}><span style={{ color:"#888", fontSize:9 }}>{k}</span> <strong>{v}</strong></span>
+ ))}
+ <span style={{ fontSize:10, color:"#27ae60" }}><strong>Logo on file</strong></span>
+ </div>
+ </div>
+ <button onClick={() => setShowPerso(true)} style={{ ...T.btnS, display:"flex", alignItems:"center", gap:5, flexShrink:0, whiteSpace:"nowrap" }}>Edit Profile</button>
+ </div>
+
+ {/* CATEGORY TILES */}
+ <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:16 }}>
+ <div onClick={() => go("marketing")} style={{ borderRadius:3, overflow:"hidden", cursor:"pointer", height:100, border:"1px solid #c8cdd8" }}>
+ <div style={{ background:"#1a3560", width:"100%", height:"100%", display:"flex", flexDirection:"column", justifyContent:"flex-end", padding:"10px 12px" }}>
+ <span style={{ fontSize:8, fontWeight:700, background:"#e8a020", color:"#fff", padding:"2px 5px", borderRadius:2, display:"inline-block", marginBottom:4, textTransform:"uppercase" }}>Marketing</span>
+ <div style={{ fontSize:13, fontWeight:700, color:"#fff", marginBottom:2 }}>Grow your subscribers</div>
+ <div style={{ fontSize:9, color:"rgba(255,255,255,.8)" }}>Print, digital downloads, custom design</div>
+ </div>
+ </div>
+ <div onClick={() => go("flags")} style={{ borderRadius:3, overflow:"hidden", cursor:"pointer", height:100, border:"1px solid #c8cdd8" }}>
+ <div style={{ background:"#0d2b50", width:"100%", height:"100%", display:"flex", flexDirection:"column", justifyContent:"flex-end", padding:"10px 12px" }}>
+ <span style={{ fontSize:8, fontWeight:700, background:"#c0392b", color:"#fff", padding:"2px 5px", borderRadius:2, display:"inline-block", marginBottom:4, textTransform:"uppercase" }}>Flag Supply</span>
+ <div style={{ fontSize:13, fontWeight:700, color:"#fff", marginBottom:2 }}>American Flags</div>
+ <div style={{ fontSize:9, color:"rgba(255,255,255,.8)" }}>USA-made & international · Packs of 50+</div>
+ </div>
+ </div>
+ </div>
+
+ {/* POPULAR */}
+ <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12 }}>
+ <div style={{ fontSize:20, fontWeight:700, color:"#1a3a6b" }}>Popular</div>
+ <div style={{ height:2, flex:1, background:"#e8a020", borderRadius:1 }} />
+ <span style={{ fontSize:9, color:"#888", fontWeight:700, textTransform:"uppercase" }}>Best sellers</span>
+ </div>
+ <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:12, marginBottom:20 }}>
+ {[{name:"Nylon Flag 3x5 ft",price:"From $900",sub:"/50-pack",bg:"#0a1828",badge:"Popular",cartPrice:900},
+ {name:"Subscriber Growth Kit",price:"$179",sub:"bundle",bg:"#f0ecfe",badge:"Popular",cartPrice:179},
+ {name:"QR Subscription Postcard",price:"$60",sub:"250 qty",bg:"#fdf3e0",badge:"Popular",cartPrice:60}].map(p => (
+ <div key={p.name} onClick={() => addToCart({ name:p.name, sub:p.sub, price:p.cartPrice, perso:false })}
+ style={{ background:"#fff", border:"1px solid #dde2ea", borderRadius:3, overflow:"hidden", cursor:"pointer" }}>
+ <div style={{ height:120, background:p.bg, display:"flex", alignItems:"center", justifyContent:"center", fontSize:40, position:"relative" }}>
+ <span style={{ color:"rgba(255,255,255,.3)", fontWeight:900, fontSize:32 }}>+</span>
+ <span style={{ position:"absolute", top:5, left:5, ...T.badge("#e8a020") }}>{p.badge}</span>
+ </div>
+ <div style={{ padding:"8px 10px" }}>
+ <div style={{ fontSize:13, fontWeight:700, color:"#1a3a6b", marginBottom:2 }}>{p.name}</div>
+ <div style={{ fontSize:15, fontWeight:700, color:"#1a3a6b" }}>{p.price} <span style={{ fontSize:10, color:"#888", fontWeight:400 }}>{p.sub}</span></div>
+ </div>
+ </div>
+ ))}
+ </div>
+
+ {/* NEW */}
+ <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12 }}>
+ <div style={{ fontSize:20, fontWeight:700, color:"#1a3a6b" }}>New</div>
+ <div style={{ height:2, flex:1, background:"#c0392b", borderRadius:1 }} />
+ <span style={{ fontSize:9, color:"#888", fontWeight:700, textTransform:"uppercase" }}>Just added</span>
+ </div>
+ <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:12 }}>
+ {[{name:"Premium Cotton Flag 3x5 ft",price:"From $1,200",sub:"/50-pack",bg:"#1a2a3a",cartPrice:1200},
+ {name:"Nextdoor Post Graphic",price:"$19",sub:"instant download",bg:"#e1f5ee",cartPrice:19},
+ {name:"Fridge Magnet Holiday Schedule",price:"$55",sub:"100 qty",bg:"#fbeaf0",cartPrice:55}].map(p => (
+ <div key={p.name} onClick={() => addToCart({ name:p.name, sub:p.sub, price:p.cartPrice, perso:false })}
+ style={{ background:"#fff", border:"1px solid #dde2ea", borderRadius:3, overflow:"hidden", cursor:"pointer" }}>
+ <div style={{ height:120, background:p.bg, display:"flex", alignItems:"center", justifyContent:"center", position:"relative" }}>
+ <span style={{ color:"rgba(255,255,255,.25)", fontWeight:900, fontSize:32 }}>+</span>
+ <span style={{ position:"absolute", top:5, left:5, ...T.badge("#c0392b") }}>New</span>
+ </div>
+ <div style={{ padding:"8px 10px" }}>
+ <div style={{ fontSize:13, fontWeight:700, color:"#1a3a6b", marginBottom:2 }}>{p.name}</div>
+ <div style={{ fontSize:15, fontWeight:700, color:"#1a3a6b" }}>{p.price} <span style={{ fontSize:10, color:"#888", fontWeight:400 }}>{p.sub}</span></div>
+ </div>
+ </div>
+ ))}
+ </div>
+ </div>
+ )}
+
+ {/* ══════════════ FLAG SUPPLY ══════════════ */}
+ {screen==="flags" && (
+ <div style={{ display:"flex", flexDirection:"column", flex:1, overflow:"hidden" }}>
+ <div style={T.scroll}>
+ {/* BANNER */}
+ <div style={{ borderRadius:6, overflow:"hidden", height:180, position:"relative", marginBottom:0 }}>
+ <img src="https://i.ebayimg.com/images/g/6WQAAOSwRQFgmDnB/s-l1600.webp" alt="Flags" style={{ width:"100%", height:"100%", objectFit:"cover", objectPosition:"center 35%", display:"block" }} />
+ <div style={{ position:"absolute", inset:0, background:"linear-gradient(90deg,rgba(10,20,50,.80) 0%,rgba(10,20,50,.45) 55%,transparent 100%)", pointerEvents:"none" }} />
+ <div style={{ position:"absolute", inset:0, display:"flex", flexDirection:"column", justifyContent:"center", padding:"0 26px" }}>
+ <div style={{ fontSize:9, fontWeight:700, background:"#B22234", color:"#fff", padding:"3px 10px", borderRadius:2, display:"inline-block", marginBottom:10, textTransform:"uppercase", letterSpacing:".07em", width:"fit-content" }}>American Flag Supply</div>
+ <div style={{ fontSize:22, fontWeight:700, color:"#fff", lineHeight:1.2, marginBottom:6, maxWidth:340 }}>USA-Made & International Flags</div>
+ <div style={{ fontSize:11, color:"rgba(255,255,255,.82)", marginBottom:14 }}>Nylon & cotton · Packs of 50, 100 or 150 · Bulk discounts up to 15%</div>
+ <div style={{ display:"flex", gap:8 }}>
+ <div style={{ background:"#B22234", color:"#fff", borderRadius:3, padding:"6px 14px", fontSize:10, fontWeight:700, textTransform:"uppercase" }}>USA Made from $18/flag</div>
+ <div style={{ background:"rgba(255,255,255,.15)", color:"#fff", border:"1px solid rgba(255,255,255,.35)", borderRadius:3, padding:"6px 14px", fontSize:10, fontWeight:700, textTransform:"uppercase" }}>International from $9/flag</div>
+ </div>
+ </div>
+ </div>
+
+ {/* TABS BELOW BANNER */}
+ <div style={{ display:"flex", marginBottom:16, background:"#fff", borderRadius:"0 0 4px 4px", border:"1px solid #dde2ea", borderTop:"none", overflow:"hidden" }}>
+ {[["flags","Flags"],["accessories","Flag Accessories"]].map(([id,label]) => (
+ <div key={id} onClick={() => setFlagTab(id)}
+ style={{ flex:1, padding:"11px 0", textAlign:"center", fontSize:11, fontWeight:700, color:flagTab===id?"#fff":"#1a3a6b", background:flagTab===id?"#1a3a6b":"#fff", cursor:"pointer", textTransform:"uppercase", letterSpacing:".04em", borderRight:id==="flags"?"1px solid #dde2ea":"none" }}>
+ {label}
+ </div>
+ ))}
+ </div>
+
+ {/* FLAGS TAB */}
+ {flagTab==="flags" && (
+ <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+ {FLAG_PRODUCTS.map(p => <FlagCard key={p.key} product={p} onAdd={addToCart} onPreview={setPreviewProduct} />)}
+ </div>
+ )}
+
+ {/* ACCESSORIES TAB */}
+ {flagTab==="accessories" && (
+ <div>
+ <div style={{ fontSize:11, color:"#666", marginBottom:14, lineHeight:1.5 }}>Accessories ship with your flag orders and enhance your subscribers experience.</div>
+ <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+ {/* FLAG TAGS */}
+ <div style={{ background:"#fff", border:"1px solid #e8c060", borderRadius:4, overflow:"hidden" }}>
+ <div style={{ background:"#8B5500", padding:"10px 13px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+ <div>
+ <div style={{ fontSize:12, fontWeight:700, color:"#fff" }}>Flag Tags</div>
+ <div style={{ fontSize:9, color:"rgba(255,255,255,.75)" }}>Personalized subscriber address tags</div>
+ </div>
+ <span style={{ background:"#e8a020", color:"#fff", fontSize:7, fontWeight:700, padding:"2px 6px", borderRadius:2 }}>POPULAR</span>
+ </div>
+ <div style={{ height:110, background:"#fff8e8", display:"flex", alignItems:"center", justifyContent:"center", gap:7, padding:"0 12px" }}>
+ {["Smith, J / 121 Oak Ln","Garcia, M / 44 Maple Dr","Johnson, R / 7 Pine St"].map(t => (
+ <div key={t} style={{ background:"#fff", border:"1px solid #e8c060", borderRadius:3, padding:"6px 10px", fontSize:9, textAlign:"center", minWidth:80 }}>
+ <div style={{ fontSize:7, fontWeight:700, color:"#1a3a6b", textTransform:"uppercase", marginBottom:3, borderBottom:"1px solid #f0dba0", paddingBottom:3 }}>{profile.name.split(" ").slice(0,3).join(" ")}</div>
+ <div style={{ fontWeight:700, color:"#8B5500" }}>{t.split(" / ")[0]}</div>
+ <div style={{ color:"#888", fontSize:8 }}>{t.split(" / ")[1]}</div>
+ </div>
+ ))}
+ </div>
+ <div style={{ padding:"10px 13px" }}>
+ <div style={{ fontSize:9, color:"#666", marginBottom:8 }}>Pre-printed tags attach to each flag with subscriber name and address. Eliminates sorting at set and pull.</div>
+ <div style={{ fontSize:9, fontWeight:700, color:"#888", textTransform:"uppercase", marginBottom:6 }}>Quantity</div>
+ <div style={{ display:"flex", alignItems:"center", border:"1px solid #e8c060", borderRadius:3, overflow:"hidden", width:"fit-content", marginBottom:7 }}>
+ <button onClick={() => setTagsQty(q => Math.max(10,q-10))} style={{ padding:"6px 12px", background:"#fff8e8", border:"none", cursor:"pointer", fontSize:15, fontWeight:700, color:"#8B5500", lineHeight:1 }}>-</button>
+ <div style={{ padding:"6px 14px", fontSize:13, fontWeight:700, color:"#8B5500", borderLeft:"1px solid #e8c060", borderRight:"1px solid #e8c060", minWidth:52, textAlign:"center" }}>{tagsQty}</div>
+ <button onClick={() => setTagsQty(q => Math.min(500,q+10))} style={{ padding:"6px 12px", background:"#fff8e8", border:"none", cursor:"pointer", fontSize:15, fontWeight:700, color:"#8B5500", lineHeight:1 }}>+</button>
+ </div>
+ <div style={{ fontSize:9, color:"#888", marginBottom:7 }}>{tagsQty} tags · $2.50/tag</div>
+ <button onClick={() => addToCart({ name:`Flag Tags (${tagsQty})`, sub:`Accessory ${tagsQty} tags`, price:tagsPrice, perso:false })} style={T.btnAdd}>Add to Cart · ${tagsPrice}</button>
+ </div>
+ </div>
+ {/* FLAG PLAQUES */}
+ <div style={{ background:"#fff", border:"1px solid #c8d6ee", borderRadius:4, overflow:"hidden" }}>
+ <div style={{ background:"#1a3a6b", padding:"10px 13px", display:"flex", alignItems:"center", justifyContent:"space-between" }}>
+ <div>
+ <div style={{ fontSize:12, fontWeight:700, color:"#fff" }}>Flag Plaques</div>
+ <div style={{ fontSize:9, color:"rgba(255,255,255,.75)" }}>Mounted display plaques for subscribers</div>
+ </div>
+ <span style={{ background:"#c0392b", color:"#fff", fontSize:7, fontWeight:700, padding:"2px 6px", borderRadius:2 }}>NEW</span>
+ </div>
+ <div style={{ height:110, background:"#e8f0fb", display:"flex", alignItems:"center", justifyContent:"center" }}>
+ <div style={{ background:"#1a3a6b", borderRadius:4, padding:"12px 20px", textAlign:"center", boxShadow:"0 3px 12px rgba(0,0,0,.2)" }}>
+ <div style={{ fontSize:8, fontWeight:700, color:"rgba(255,255,255,.7)", textTransform:"uppercase", marginBottom:3 }}>{profile.name.split(" ").slice(0,3).join(" ")}</div>
+ <div style={{ fontSize:11, fontWeight:700, color:"#e8a020", margin:"4px 0" }}>Proud Flag Subscriber</div>
+ <div style={{ fontSize:8, color:"rgba(255,255,255,.6)" }}>Since 2024 · {profile.city}</div>
+ </div>
+ </div>
+ <div style={{ padding:"10px 13px" }}>
+ <div style={{ fontSize:9, color:"#666", marginBottom:8 }}>Premium aluminum plaques with club name and subscriber name engraved. Great retention tool.</div>
+ <div style={{ fontSize:9, fontWeight:700, color:"#888", textTransform:"uppercase", marginBottom:6 }}>Quantity</div>
+ <div style={{ display:"flex", alignItems:"center", border:"1px solid #c8d6ee", borderRadius:3, overflow:"hidden", width:"fit-content", marginBottom:7 }}>
+ <button onClick={() => setPlaqueQty(q => Math.max(1,q-1))} style={{ padding:"6px 12px", background:"#e8f0fb", border:"none", cursor:"pointer", fontSize:15, fontWeight:700, color:"#1a3a6b", lineHeight:1 }}>-</button>
+ <div style={{ padding:"6px 14px", fontSize:13, fontWeight:700, color:"#1a3a6b", borderLeft:"1px solid #c8d6ee", borderRight:"1px solid #c8d6ee", minWidth:52, textAlign:"center" }}>{plaqueQty}</div>
+ <button onClick={() => setPlaqueQty(q => q+1)} style={{ padding:"6px 12px", background:"#e8f0fb", border:"none", cursor:"pointer", fontSize:15, fontWeight:700, color:"#1a3a6b", lineHeight:1 }}>+</button>
+ </div>
+ <div style={{ fontSize:9, color:"#888", marginBottom:7 }}>{plaqueQty} plaque{plaqueQty>1?"s":""} · ${plaquePpu.toFixed(2)}/plaque · </div>
+ <button onClick={() => addToCart({ name:`Flag Plaques (${plaqueQty})`, sub:`Accessory ${plaqueQty} plaques`, price:plaquePrice, perso:false })} style={T.btnAdd}>Add to Cart · ${plaquePrice}</button>
+ </div>
+ </div>
+ </div>
+ </div>
+ )}
+ </div>
+ </div>
+ )}
+
+ {/* ══════════════ MARKETING PRODUCTS ══════════════ */}
+ {screen==="marketing" && (
+ <div style={{ display:"flex", flexDirection:"column", flex:1, overflow:"hidden" }}>
+ <div style={{ padding:"8px 14px 0", background:"#fff", borderBottom:"1px solid #dde2ea", flexShrink:0, display:"flex", alignItems:"center" }}>
+ <div style={{ display:"flex", background:"#e8ecf4", borderRadius:3, padding:3 }}>
+ {[["home","Overview"],["kits","Campaign Kits"],["print","Print & Ship"],["digital","Digital"],["custom","Custom Design"]].map(([id,label]) => (
+ <div key={id} onClick={() => setMktTab(id)} style={{ padding:"5px 13px", fontSize:10, fontWeight:700, color:mktTab===id?"#fff":"#666", background:mktTab===id?"#1a3a6b":"transparent", borderRadius:2, cursor:"pointer", textTransform:"uppercase", letterSpacing:".03em" }}>{label}</div>
+ ))}
+ </div>
+ </div>
+ {mktTab!=="home" && (
+ <div style={{ background:"#e8f0fb", borderBottom:"1px solid #c8d6ee", padding:"7px 14px", fontSize:10, color:"#1a3a6b", display:"flex", alignItems:"center", gap:10, flexShrink:0 }}>
+ <div style={{ display:"flex", flexWrap:"wrap", gap:"4px 12px", flex:1 }}>
+ <span style={{ fontSize:9, fontWeight:700, color:"#888", textTransform:"uppercase", width:"100%" }}>Club's Marketing Profile auto-applies:</span>
+ {[["Club",profile.name],["City",profile.city],["Phone",profile.phone]].map(([k,v]) => <span key={k}><span style={{ color:"#888" }}>{k}</span> <strong>{v}</strong></span>)}
+ <span style={{ color:"#27ae60" }}><strong>Logo on file</strong></span>
+ </div>
+ <button onClick={() => setShowPerso(true)} style={{ ...T.btnS, fontSize:9, flexShrink:0, whiteSpace:"nowrap" }}>Edit Profile</button>
+ </div>
+ )}
+ <div style={T.scroll}>
+
+ {/* OVERVIEW */}
+ {mktTab==="home" && (
+ <div>
+ <div style={{ borderRadius:6, marginBottom:20, overflow:"hidden", position:"relative", height:200 }}>
+ <img src="https://cdn.prod.website-files.com/600faaecb03ce57f6fa98050/64c40188d246dd958392d30f_Marketing%20Campaign_BusU-p-1600.webp" alt="Marketing" style={{ width:"100%", height:"100%", objectFit:"cover", objectPosition:"center 40%", display:"block" }} />
+ <div style={{ position:"absolute", inset:0, background:"linear-gradient(90deg,rgba(10,24,60,.88) 0%,rgba(10,24,60,.5) 55%,transparent 100%)", pointerEvents:"none" }} />
+ <div style={{ position:"absolute", inset:0, display:"flex", flexDirection:"column", justifyContent:"center", padding:"0 28px" }}>
+ <div style={{ fontSize:9, fontWeight:700, background:"#e8a020", color:"#fff", padding:"3px 10px", borderRadius:2, display:"inline-block", marginBottom:10, textTransform:"uppercase", letterSpacing:".06em", width:"fit-content" }}>Marketing Products</div>
+ <div style={{ fontSize:24, fontWeight:700, color:"#fff", lineHeight:1.2, marginBottom:8, maxWidth:380 }}>Everything you need to grow your subscriber base</div>
+ <div style={{ display:"flex", gap:8 }}>
+ <button onClick={() => setShowPerso(true)} style={{ background:"#e8a020", color:"#fff", border:"none", borderRadius:3, padding:"7px 16px", fontSize:10, fontWeight:700, cursor:"pointer", textTransform:"uppercase" }}>Edit Club Profile</button>
+ <button onClick={() => setMktTab("kits")} style={{ background:"rgba(255,255,255,.15)", color:"#fff", border:"1px solid rgba(255,255,255,.35)", borderRadius:3, padding:"7px 16px", fontSize:10, fontWeight:700, cursor:"pointer", textTransform:"uppercase" }}>Browse Campaign Kits</button>
+ </div>
+ </div>
+ </div>
+ <div style={{ fontSize:12, fontWeight:700, color:"#1a3a6b", marginBottom:12, textTransform:"uppercase", letterSpacing:".04em" }}>Browse by Category</div>
+ <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
+ {[{id:"kits",label:"Campaign Kits",sub:"4 bundles from $79",desc:"Complete multi-channel campaign packages. Social graphics, flyers, postcards, yard signs, banners.",accent:"#1a3a6b",tag:"Most Popular"},
+ {id:"print",label:"Print & Ship",sub:"6 products from $48",desc:"Postcards, door hangers, magnets, yard signs, welcome packets. Printed and shipped to your club.",accent:"#2c4a2e",tag:"Physical"},
+ {id:"digital",label:"Digital Downloads",sub:"6 products from $15",desc:"Instant-delivery templates. Flyers, Nextdoor graphics, social packs, content calendars.",accent:"#3d5a80",tag:"Instant"},
+ {id:"custom",label:"Custom Design",sub:"From $149",desc:"Done-for-you materials built around your club. Your logo, colors, message. Up to 2 revision rounds.",accent:"#5a3e8a",tag:"Done For You"},
+ ].map(cat => (
+ <div key={cat.id} onClick={() => setMktTab(cat.id)} style={{ background:"#fff", border:"1px solid #dde2ea", borderRadius:6, overflow:"hidden", cursor:"pointer" }}
+ onMouseEnter={e => e.currentTarget.style.boxShadow="0 4px 16px rgba(0,0,0,.1)"}
+ onMouseLeave={e => e.currentTarget.style.boxShadow="none"}>
+ <div style={{ background:cat.accent, padding:"16px 18px 14px", display:"flex", alignItems:"flex-start", justifyContent:"space-between" }}>
+ <div style={{ fontSize:16, fontWeight:700, color:"#fff" }}>{cat.label}</div>
+ <span style={{ background:"rgba(255,255,255,.18)", color:"#fff", fontSize:8, fontWeight:700, padding:"3px 8px", borderRadius:2, textTransform:"uppercase", whiteSpace:"nowrap", flexShrink:0, marginLeft:8 }}>{cat.tag}</span>
+ </div>
+ <div style={{ padding:"12px 18px 16px" }}>
+ <div style={{ fontSize:10, fontWeight:700, color:cat.accent, marginBottom:6 }}>{cat.sub}</div>
+ <div style={{ fontSize:11, color:"#555", lineHeight:1.55, marginBottom:10 }}>{cat.desc}</div>
+ <div style={{ fontSize:10, fontWeight:700, color:cat.accent }}>Browse {cat.label} -&gt;</div>
+ </div>
+ </div>
+ ))}
+ </div>
+ </div>
+ )}
+
+ {/* CAMPAIGN KITS */}
+ {mktTab==="kits" && (
+ <div>
+ <div style={{ marginBottom:20 }}>
+ <div style={{ fontSize:18, fontWeight:700, color:"#1a3a6b", marginBottom:4 }}>Campaign Kits</div>
+ <div style={{ fontSize:11, color:"#555", lineHeight:1.6, maxWidth:600 }}>All kits include editable Canva templates, print-ready files, and are personalized with your club logo and colors. <strong>Choose the package that fits your growth stage.</strong></div>
+ </div>
+ <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
+ {KITS.map(kit => (
+ <div key={kit.name} style={{ background:"#fff", border:kit.featured?"2px solid #1a3a6b":"1px solid #c8d4e8", borderRadius:6, overflow:"hidden", display:"flex", flexDirection:"column", boxShadow:kit.featured?"0 4px 20px rgba(26,58,107,.15)":"none" }}>
+ {kit.featured && <div style={{ background:"#e8a020", padding:"4px 0", textAlign:"center", fontSize:9, fontWeight:700, color:"#fff", textTransform:"uppercase", letterSpacing:".08em" }}>Main Seller — Most Popular</div>}
+ <div style={{ background:kit.accent, padding:"18px 20px 16px" }}>
+ <div style={{ fontSize:9, fontWeight:700, background:"rgba(255,255,255,.18)", color:"#fff", padding:"3px 9px", borderRadius:2, textTransform:"uppercase", letterSpacing:".05em", display:"inline-block", marginBottom:8 }}>{kit.tier}</div>
+ <div style={{ fontSize:20, fontWeight:700, color:"#fff", marginBottom:3 }}>{kit.name}</div>
+ <div style={{ display:"flex", alignItems:"baseline", gap:8, marginBottom:4 }}>
+ <span style={{ fontSize:28, fontWeight:700, color:"#fff" }}>${kit.price}</span>
+ {kit.priceOld && <span style={{ fontSize:12, color:"rgba(255,255,255,.5)", textDecoration:"line-through" }}>{kit.priceOld}</span>}
+ </div>
+ <div style={{ fontSize:10, color:"rgba(255,255,255,.75)" }}>{kit.tagline}</div>
+ </div>
+ <div style={{ padding:"16px 20px", flex:1, display:"flex", flexDirection:"column" }}>
+ <div style={{ fontSize:9, fontWeight:700, color:kit.accent, textTransform:"uppercase", letterSpacing:".05em", marginBottom:10, paddingBottom:6, borderBottom:"1px solid #e8ecf4" }}>What's Included</div>
+ {kit.items.map(([t,d]) => (
+ <div key={t} style={{ display:"flex", gap:10, marginBottom:8, alignItems:"flex-start" }}>
+ <div style={{ width:5, height:5, borderRadius:"50%", background:kit.accent, flexShrink:0, marginTop:5 }} />
+ <div><div style={{ fontSize:10, fontWeight:700, color:"#222" }}>{t}</div><div style={{ fontSize:9, color:"#888", marginTop:1 }}>{d}</div></div>
+ </div>
+ ))}
+ <div style={{ background:kit.featured?"#e8f8ee":"#f4f6fa", borderLeft:`3px solid ${kit.accent}`, borderRadius:"0 3px 3px 0", padding:"8px 12px", margin:"12px 0 16px" }}>
+ <div style={{ fontSize:9, fontWeight:700, color:kit.accent, marginBottom:2, textTransform:"uppercase", letterSpacing:".03em" }}>Why this works</div>
+ <div style={{ fontSize:9, color:"#444", lineHeight:1.55 }}>{kit.why}</div>
+ </div>
+ <button onClick={() => addToCart({ name:kit.name, sub:"Campaign Kit", price:kit.price, perso:false })} style={{ ...T.btnW, background:kit.accent, marginTop:"auto" }}>Add to Cart — ${kit.price}</button>
+ </div>
+ </div>
+ ))}
+ </div>
+ </div>
+ )}
+
+ {/* PRINT */}
+ {mktTab==="print" && <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:10 }}>{PRINT_PRODUCTS.map(p => <ProductCard key={p.id} p={p} onAdd={addToCart} />)}</div>}
+
+ {/* DIGITAL */}
+ {mktTab==="digital" && <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:10 }}>{DIGITAL_PRODUCTS.map(p => <ProductCard key={p.id} p={p} onAdd={addToCart} />)}</div>}
+
+ {/* CUSTOM DESIGN */}
+ {mktTab==="custom" && (
+ <div>
+ <div style={{ background:"#fff", border:"1px solid #dde2ea", borderRadius:4, padding:"20px 22px", marginBottom:18 }}>
+ <div style={{ fontSize:18, fontWeight:700, color:"#1a3a6b", marginBottom:6 }}>Custom Design Service</div>
+ <div style={{ fontSize:11, color:"#555", lineHeight:1.7, marginBottom:12, maxWidth:520 }}>Our in-house design team creates materials built around your club. Add each piece you need, describe the project, and we handle everything from concept to print-ready file.</div>
+ <div style={{ display:"grid", gridTemplateColumns:"repeat(3,1fr)", gap:8 }}>
+ {[["Your branding","Logo and colors from your profile"],["2 revision rounds","Review and request changes"],["Print-ready files","PDF + Canva link + optional print"]].map(([t,d]) => (
+ <div key={t} style={{ background:"#f7f8fa", border:"1px solid #e0e4ec", borderRadius:3, padding:"10px 12px" }}>
+ <div style={{ fontSize:10, fontWeight:700, color:"#1a3a6b", marginBottom:3 }}>{t}</div>
+ <div style={{ fontSize:9, color:"#666", lineHeight:1.4 }}>{d}</div>
+ </div>
+ ))}
+ </div>
+ </div>
+ <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:12, paddingBottom:10, borderBottom:"2px solid #1a3a6b" }}>
+ <div>
+ <div style={{ fontSize:14, fontWeight:700, color:"#1a3a6b" }}>My Design Requests</div>
+ <div style={{ fontSize:9, color:"#888", marginTop:2 }}>Add each piece you need. We quote and produce them together.</div>
+ </div>
+ <button onClick={() => setShowCustomForm(true)} style={{ width:36, height:36, borderRadius:"50%", background:"#2e3a8c", border:"none", cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, boxShadow:"0 2px 8px rgba(46,58,140,.35)", fontSize:22, color:"#fff", fontWeight:300, lineHeight:1 }}>+</button>
+ </div>
+ {customItems.length===0 ? (
+ <div style={{ textAlign:"center", padding:"32px 20px", background:"#f7f8fa", border:"2px dashed #dde2ea", borderRadius:4 }}>
+ <div style={{ fontSize:13, fontWeight:700, color:"#888", marginBottom:6 }}>No items added yet</div>
+ <div style={{ fontSize:10, color:"#aaa", marginBottom:14 }}>Click the blue + button to add your first design piece</div>
+ <button onClick={() => setShowCustomForm(true)} style={{ ...T.btnP, fontSize:11, padding:"8px 20px" }}>Add First Item</button>
+ </div>
+ ) : (
+ <div>
+ {customItems.map((item, i) => (
+ <div key={i} style={{ background:"#fff", border:"1px solid #dde2ea", borderRadius:4, padding:"12px 14px", marginBottom:8, display:"flex", alignItems:"flex-start", gap:12 }}>
+ <div style={{ width:28, height:28, borderRadius:"50%", background:"#1a3a6b", color:"#fff", display:"flex", alignItems:"center", justifyContent:"center", fontSize:11, fontWeight:700, flexShrink:0, marginTop:1 }}>{i+1}</div>
+ <div style={{ flex:1 }}>
+ <div style={{ fontSize:11, fontWeight:700, color:"#1a3a6b", marginBottom:2 }}>{item.type}</div>
+ <div style={{ fontSize:9, color:"#888", marginBottom:3 }}>{item.format}{item.qty?` · ${item.qty}`:""}</div>
+ {item.notes && <div style={{ fontSize:10, color:"#555", lineHeight:1.45 }}>{item.notes}</div>}
+ </div>
+ <div style={{ display:"flex", gap:6, flexShrink:0 }}>
+ <span style={{ fontSize:8, padding:"2px 7px", borderRadius:2, background:"#e8f0fb", color:"#1a3a6b", fontWeight:700, textTransform:"uppercase" }}>Pending</span>
+ <button onClick={() => setCustomItems(prev => prev.filter((_,j) => j!==i))} style={{ background:"none", border:"none", cursor:"pointer", color:"#c0392b", fontSize:16, fontWeight:700, lineHeight:1 }}>x</button>
+ </div>
+ </div>
+ ))}
+ <div style={{ marginTop:16, display:"flex", gap:8 }}>
+ <button onClick={() => { addToCart({ name:`Custom Design Brief (${customItems.length} item${customItems.length>1?"s":""})`, sub:`Custom design ${customItems.length} piece${customItems.length>1?"s":""}`, price:customItems.length*149, perso:false }); setCustomItems([]); }} style={{ ...T.btnW, flex:2 }}>Submit Brief — ${customItems.length*149}</button>
+ <button onClick={() => setShowCustomForm(true)} style={{ ...T.btnS, flex:1, padding:"9px 0" }}>Add Another</button>
+ </div>
+ </div>
+ )}
+ </div>
+ )}
+
+ </div>
+ </div>
+ )}
+
+ {/* ══════════════ CART & PAYMENT ══════════════ */}
+ {screen==="cart" && (
+ showSuccess ? (
+ <div style={{ flex:1, overflowY:"auto", display:"flex", flexDirection:"column", alignItems:"center", padding:"30px 20px", textAlign:"center" }}>
+ <div style={{ width:52, height:52, borderRadius:"50%", background:"#e8f8ee", border:"2px solid #27ae60", display:"flex", alignItems:"center", justifyContent:"center", marginBottom:10, fontSize:20, color:"#27ae60" }}>v</div>
+ <div style={{ fontSize:18, fontWeight:700, color:"#1a3a6b", marginBottom:5 }}>Order Confirmed!</div>
+ <div style={{ fontSize:11, color:"#555", maxWidth:380, marginBottom:14, lineHeight:1.6 }}>
+ {payMethod==="inv"?"Order added to your June 2026 invoice.":`Payment of $${lastOrder?.total} processed.`}
+ {lastOrder?.hasDigital && " Digital files are ready immediately."} Print items ship within 2 business days.
+ </div>
+ {lastOrder?.hasDigital && (
+ <div style={{ width:380, background:"#e8f8ee", border:"1px solid #a0d8b0", borderLeft:"4px solid #27ae60", borderRadius:4, padding:"12px 16px", marginBottom:14, textAlign:"left" }}>
+ <div style={{ fontSize:13, fontWeight:700, color:"#1a6b3a", marginBottom:6 }}>Your digital files are ready!</div>
+ <div style={{ fontSize:10, color:"#1a6b3a", marginBottom:10 }}>Go to <strong>My Orders</strong> to download your files.</div>
+ <button onClick={() => go("orders")} style={{ ...T.btnP, background:"#27ae60" }}>Go to My Orders — Download Here</button>
+ </div>
+ )}
+ <div style={{ display:"flex", gap:7 }}>
+ <button onClick={() => go("orders")} style={T.btnP}>View My Orders</button>
+ <button onClick={() => { setShowSuccess(false); go("store"); }} style={T.btnS}>Continue Shopping</button>
+ </div>
+ </div>
+ ) : (
+ <div style={{ display:"flex", flex:1, overflow:"hidden" }}>
+ {/* CART LEFT */}
+ <div style={{ flex:1, overflowY:"auto", padding:14 }}>
+ <div style={{ display:"flex", alignItems:"center", gap:12, paddingBottom:10, borderBottom:"2px solid #dde2ea", marginBottom:12 }}>
+ <div style={{ fontSize:16, fontWeight:700, color:"#333" }}>Shopping Cart ({cart.length})</div>
+ </div>
+ {cart.length===0 ? (
+ <div style={{ padding:"20px 0", textAlign:"center", fontSize:12, color:"#888" }}>Cart is empty. <span onClick={() => go("store")} style={{ color:"#1a3a6b", cursor:"pointer", fontWeight:700 }}>Browse store</span></div>
+ ) : cart.map((item, idx) => {
+ const lc = item.name.toLowerCase();
+ const imgSrc = lc.includes("curb") ? "https://m.media-amazon.com/images/I/81VvMBAeQtL.jpg"
+ : (lc.includes("flag") && !lc.includes("tag") && !lc.includes("plaque")) ? "https://cdn.britannica.com/33/4833-050-F6E415FE/Flag-United-States-of-America.jpg"
+ : null;
+ const bgColor = lc.includes("flag")||lc.includes("curb") ? "#0a1828" : lc.includes("kit") ? "#f0ecfe" : lc.includes("postcard") ? "#fdf3e0" : lc.includes("magnet") ? "#fbeaf0" : lc.includes("hanger") ? "#eaf8ee" : "#e8f0fb";
+ const unitPrice = Math.round(item.price / (item.qty || 1));
+ return (
+ <div key={item.id} style={{ display:"flex", gap:12, padding:"14px 0", borderBottom:"1px solid #e8ecf4", alignItems:"center" }}>
+ {/* PRODUCT IMAGE */}
+ <div style={{ width:72, height:56, borderRadius:4, background:bgColor, flexShrink:0, border:"1px solid #dde2ea", overflow:"hidden", display:"flex", alignItems:"center", justifyContent:"center" }}>
+ {imgSrc
+ ? <img src={imgSrc} alt="" style={{ width:"100%", height:"100%", objectFit:"cover" }} onError={e => e.currentTarget.style.display="none"} />
+ : <div style={{ fontSize:8, fontWeight:700, color:"rgba(255,255,255,.6)", textAlign:"center", padding:4 }}>{item.name.split(" ").slice(0,2).join(" ")}</div>
+ }
+ </div>
+ {/* NAME + SUB */}
+ <div style={{ flex:1, minWidth:0 }}>
+ <div style={{ fontSize:12, fontWeight:700, color:"#1a3a6b", marginBottom:3, lineHeight:1.3 }}>{item.name}</div>
+ <div style={{ fontSize:10, color:"#888" }}>{item.sub}</div>
+ </div>
+ {/* QTY STEPPER */}
+ <div style={{ display:"flex", alignItems:"center", border:"1px solid #c8cdd8", borderRadius:4, overflow:"hidden", flexShrink:0 }}>
+ <button
+ onClick={() => setCart(prev => prev.map((ci,i) => {
+ if (i!==idx) return ci;
+ const newQty = Math.max(1, (ci.qty||1) - 1);
+ return { ...ci, qty: newQty, price: unitPrice * newQty };
+ }))}
+ style={{ padding:"6px 11px", background:"#f7f8fa", border:"none", cursor:"pointer", fontSize:14, fontWeight:700, color:"#1a3a6b", lineHeight:1 }}>−</button>
+ <div style={{ padding:"6px 12px", fontSize:12, fontWeight:700, color:"#333", minWidth:34, textAlign:"center", borderLeft:"1px solid #dde2ea", borderRight:"1px solid #dde2ea" }}>{item.qty||1}</div>
+ <button
+ onClick={() => setCart(prev => prev.map((ci,i) => {
+ if (i!==idx) return ci;
+ const newQty = (ci.qty||1) + 1;
+ return { ...ci, qty: newQty, price: unitPrice * newQty };
+ }))}
+ style={{ padding:"6px 11px", background:"#f7f8fa", border:"none", cursor:"pointer", fontSize:14, fontWeight:700, color:"#1a3a6b", lineHeight:1 }}>+</button>
+ </div>
+ {/* PRICE */}
+ <div style={{ fontSize:14, fontWeight:700, color:"#333", minWidth:48, textAlign:"right", flexShrink:0 }}>${item.price}</div>
+ {/* TRASH */}
+ <button onClick={() => removeFromCart(item.id)}
+ style={{ background:"none", border:"none", cursor:"pointer", color:"#c0392b", padding:"4px 6px", flexShrink:0, opacity:.75, lineHeight:1 }}
+ onMouseEnter={e => e.currentTarget.style.opacity=1}
+ onMouseLeave={e => e.currentTarget.style.opacity=.75}
+ title="Remove">
+ <svg width="14" height="16" viewBox="0 0 14 16" fill="none">
+ <path d="M1 4h12M5 4V2.5a.5.5 0 01.5-.5h3a.5.5 0 01.5.5V4M2 4l.8 9.2A1 1 0 003.8 14h6.4a1 1 0 001-.8L12 4" stroke="#c0392b" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+ <path d="M5.5 7v4M8.5 7v4" stroke="#c0392b" strokeWidth="1.4" strokeLinecap="round"/>
+ </svg>
+ </button>
+ </div>
+ );
+ })}
+ </div>
+ {/* CART RIGHT - SUMMARY */}
+ <div style={{ width:"50%", flexShrink:0, background:"#f7f8fb", borderLeft:"2px solid #dde2ea", overflowY:"auto", padding:"18px 22px" }}>
+ <div style={{ fontSize:18, fontWeight:700, color:"#1a3a6b", marginBottom:14, paddingBottom:10, borderBottom:"2px solid #1a3a6b" }}>Shopping Cart Summary</div>
+ {cart.map(i => (
+ <div key={i.id} style={{ display:"flex", justifyContent:"space-between", padding:"5px 0", fontSize:11 }}>
+ <span style={{ color:"#1a3a6b" }}>{i.name}</span><span style={{ fontWeight:700 }}>${i.price}</span>
+ </div>
+ ))}
+ <div style={{ height:1, background:"#c8cdd8", margin:"8px 0" }} />
+ <div style={{ display:"flex", justifyContent:"space-between", fontSize:12, padding:"3px 0" }}><span style={{ color:"#888" }}>Subtotal</span><span style={{ fontWeight:700 }}>${cart.reduce((a,i) => a+i.price,0)}</span></div>
+ <div style={{ display:"flex", justifyContent:"space-between", fontSize:12, padding:"3px 0" }}><span style={{ color:"#888" }}>Shipping</span><span style={{ color:"#27ae60", fontWeight:700 }}>Free</span></div>
+ <div style={{ height:1, background:"#c8cdd8", margin:"8px 0" }} />
+ <div style={{ display:"flex", justifyContent:"space-between", fontSize:16, fontWeight:700 }}><span>Total</span><span style={{ color:"#1a3a6b", fontSize:20 }}>${cart.reduce((a,i) => a+i.price,0)}</span></div>
+
+ <div style={{ marginTop:14, marginBottom:8 }}>
+ <div style={{ fontSize:11, fontWeight:700, color:"#333", marginBottom:8, textTransform:"uppercase", letterSpacing:".03em" }}>Payment Method</div>
+ <div onClick={() => setPayMethod("inv")} style={{ cursor:"pointer", border:`2px solid ${payMethod==="inv"?"#e8a020":"#e8c060"}`, background:payMethod==="inv"?"#fff4d6":"#fffbf0", borderRadius:4, padding:"10px 12px", marginBottom:8, display:"flex", alignItems:"center", gap:9 }}>
+ <input type="radio" readOnly checked={payMethod==="inv"} style={{ flexShrink:0 }} />
+ <div style={{ flex:1 }}>
+ <div style={{ fontSize:11, fontWeight:700, color:"#8B5500", marginBottom:1 }}>Add to next month's invoice</div>
+ <div style={{ fontSize:9, color:"#a07030" }}>Charged on your <strong>June 2026 billing cycle</strong> — no card needed now</div>
+ </div>
+ <span style={{ background:"#e8c060", color:"#8B5500", fontSize:7, fontWeight:700, padding:"2px 6px", borderRadius:2 }}>EASY PAY</span>
+ </div>
+ <div style={{ border:"1px solid #dde2ea", borderRadius:4, padding:"9px 12px", marginBottom:6 }}>
+ <div onClick={() => setPayMethod("cc")} style={{ display:"flex", alignItems:"center", gap:7, cursor:"pointer" }}>
+ <input type="radio" readOnly checked={payMethod==="cc"} />
+ <span style={{ fontSize:10, fontWeight:700 }}>Credit Card</span>
+ </div>
+ {payMethod==="cc" && (
+ <div style={{ marginTop:8 }}>
+ <div style={{ display:"flex", alignItems:"center", gap:7, padding:"5px 8px", border:"1px solid #c8cdd8", borderRadius:2, background:"#fff", fontSize:10, marginBottom:5 }}>
+ <span style={{ fontWeight:700 }}>Visa 4411</span><span style={{ color:"#888" }}>Exp 09/28</span>
+ <span style={{ marginLeft:"auto", color:"#1a3a6b", cursor:"pointer", fontWeight:700, fontSize:9 }}>Change</span>
+ </div>
+ <div style={{ display:"flex", gap:5 }}>
+ <input placeholder="Card number" style={{ flex:2, padding:"5px 7px", fontSize:10, border:"1px solid #c8cdd8", borderRadius:2 }} />
+ <input placeholder="MM/YY" style={{ flex:1, padding:"5px 7px", fontSize:10, border:"1px solid #c8cdd8", borderRadius:2 }} />
+ <input placeholder="CVV" style={{ flex:1, padding:"5px 7px", fontSize:10, border:"1px solid #c8cdd8", borderRadius:2 }} />
+ </div>
+ </div>
+ )}
+ </div>
+ <div style={{ border:"1px solid #dde2ea", borderRadius:4, padding:"9px 12px" }}>
+ <div onClick={() => setPayMethod("ech")} style={{ display:"flex", alignItems:"center", gap:7, cursor:"pointer" }}>
+ <input type="radio" readOnly checked={payMethod==="ech"} />
+ <span style={{ fontSize:10, fontWeight:700 }}>eCheck / Bank Transfer</span>
+ </div>
+ {payMethod==="ech" && <div style={{ marginTop:6, padding:"6px 8px", background:"#f7f8fa", border:"1px solid #dde2ea", borderRadius:2, fontSize:10, color:"#555" }}>Bank transfer from your registered account. Processing 2-3 business days.</div>}
+ </div>
+ </div>
+ <div style={{ display:"flex", gap:5, margin:"10px 0 6px" }}>
+ <input placeholder="Promo code" style={{ flex:1, padding:"5px 7px", fontSize:10, border:"1px solid #c8cdd8", borderRadius:2 }} />
+ <button style={{ ...T.btnS, fontSize:9, padding:"5px 9px", whiteSpace:"nowrap" }}>Apply</button>
+ </div>
+ <button onClick={placeOrder} style={T.btnW} disabled={cart.length===0}>Place my Order</button>
+ </div>
+ </div>
+ )
+ )}
+
+ {/* ══════════════ MY ORDERS ══════════════ */}
+ {screen==="orders" && (
+ <div style={T.scroll}>
+ <div style={{ display:"flex", gap:9, marginBottom:12 }}>
+ {[["Total Orders",orders.length,"#1a3a6b"],["Total Spent","$"+orders.reduce((a,o) => a+o.price,0),"#27ae60"],["In Progress",orders.filter(o => ["Production","Shipped","Proof Review"].includes(o.status)).length,"#e8a020"],["Completed",orders.filter(o => o.status==="Delivered").length,"#1a3a6b"]].map(([label,val,color]) => (
+ <div key={label} style={{ background:"#fff", border:"1px solid #dde2ea", borderRadius:3, padding:"9px 12px", flex:1 }}>
+ <div style={{ fontSize:20, fontWeight:700, color }}>{val}</div>
+ <div style={{ fontSize:9, color:"#888", marginTop:1, textTransform:"uppercase", letterSpacing:".03em" }}>{label}</div>
+ </div>
+ ))}
+ </div>
+ <div style={{ display:"flex", gap:7, marginBottom:10 }}>
+ <div style={{ display:"flex", background:"#e8ecf4", borderRadius:3, padding:3 }}>
+ {["All","In Progress","Completed","Custom"].map(f => (
+ <div key={f} onClick={() => setOrderFilter(f)} style={{ padding:"5px 13px", fontSize:10, fontWeight:700, color:orderFilter===f?"#fff":"#666", background:orderFilter===f?"#1a3a6b":"transparent", borderRadius:2, cursor:"pointer", textTransform:"uppercase" }}>{f}</div>
+ ))}
+ </div>
+ </div>
+ <div style={{ background:"#fff", border:"1px solid #dde2ea", borderRadius:3, marginBottom:12 }}>
+ <div style={{ fontSize:11, fontWeight:700, color:"#1a3a6b", textTransform:"uppercase", letterSpacing:".04em", padding:"10px 14px", borderBottom:"1px solid #e8ecf4" }}>
+ Recent Orders <span style={{ fontSize:9, fontWeight:400, color:"#888", textTransform:"none" }}>— click any row for details</span>
+ </div>
+ {filteredOrders.map(o => (
+ <div key={o.id} onClick={() => setSelectedOrder(selectedOrder?.id===o.id ? null : o)}
+ style={{ display:"flex", alignItems:"center", gap:7, padding:"8px 14px", borderBottom:"1px solid #f0f2f5", fontSize:10, cursor:"pointer", background:selectedOrder?.id===o.id?"#f0f4fb":"transparent" }}
+ onMouseEnter={e => { if (selectedOrder?.id!==o.id) e.currentTarget.style.background="#f7f8fb"; }}
+ onMouseLeave={e => { if (selectedOrder?.id!==o.id) e.currentTarget.style.background="transparent"; }}>
+ <div style={{ width:7, height:7, borderRadius:"50%", background:o.dot, flexShrink:0 }} />
+ <div style={{ width:44, fontSize:9, color:"#888", fontWeight:700 }}>{o.id}</div>
+ <div style={{ flex:1.5, fontWeight:700, color:"#1a3a6b" }}>{o.name}</div>
+ <div style={{ flex:2, fontSize:9, color:"#888" }}>{o.sub}</div>
+ <div style={{ fontWeight:700, color:"#1a3a6b", minWidth:40, textAlign:"right" }}>${o.price}</div>
+ <div style={{ minWidth:80, textAlign:"center" }}><span style={T.badge(BADGE_CLR[o.status]||"#7f8c8d")}>{o.status}</span></div>
+ <div style={{ minWidth:54, textAlign:"right", fontSize:9, color:o.isDigital?"#27ae60":"#1a3a6b", fontWeight:700 }}>{o.isDigital?"Download":o.status==="Shipped"?"Track":"View"}</div>
+ </div>
+ ))}
+ </div>
+ {selectedOrder && (
+ <div style={{ background:"#fff", border:"1px solid #dde2ea", borderRadius:3, marginBottom:12 }}>
+ <div style={{ fontSize:11, fontWeight:700, color:"#1a3a6b", textTransform:"uppercase", padding:"10px 14px", borderBottom:"1px solid #e8ecf4", display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+ <span>{selectedOrder.id} — {selectedOrder.name}</span>
+ <button onClick={() => setSelectedOrder(null)} style={{ background:"none", border:"none", color:"#888", cursor:"pointer", fontSize:12, fontWeight:700 }}>x Close</button>
+ </div>
+ <div style={{ padding:"12px 14px" }}>
+ <div style={{ fontSize:10, color:"#555", marginBottom:10 }}>{selectedOrder.sub} · ${selectedOrder.price}</div>
+ <Timeline order={selectedOrder} />
+ </div>
+ </div>
+ )}
+ </div>
+ )}
+
+ </div>
+
+ {/* ══ TOAST ══ */}
+ {toast && (
+ <div style={{ position:"fixed", bottom:28, left:"50%", transform:"translateX(-50%)", background:"#1a3a6b", color:"#fff", padding:"12px 24px", borderRadius:8, fontSize:13, fontWeight:700, boxShadow:"0 4px 20px rgba(0,0,0,.25)", zIndex:2000, display:"flex", alignItems:"center", gap:10, whiteSpace:"nowrap", pointerEvents:"none" }}>
+ <span style={{ color:"#27ae60", fontSize:16 }}>v</span> Added to Cart: <span style={{ color:"#e8a020" }}>{toast}</span>
+ </div>
+ )}
+
+ {/* ══ UPSELL ══ */}
+ {showUpsell && (
+ <Modal onClose={() => setShowUpsell(false)}>
+ <div style={{ padding:"24px 24px 20px" }}>
+ <div style={{ fontSize:18, fontWeight:700, color:"#1a3a6b", marginBottom:6 }}>Would you like to add Flag Accessories?</div>
+ <div style={{ fontSize:11, color:"#555", lineHeight:1.6, marginBottom:18 }}>Flag Tags and Plaques ship with your order. Tags pre-print subscriber names on each flag — dramatically faster set and pull.</div>
+ <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:20 }}>
+ <div style={{ background:"#fff8e8", border:"1px solid #e8c060", borderRadius:3, padding:"12px 14px" }}>
+ <div style={{ fontSize:13, fontWeight:700, color:"#8B5500", marginBottom:4 }}>Flag Tags</div>
+ <div style={{ fontSize:10, color:"#666", marginBottom:6 }}>From $125 / 50 tags · $2.50/tag</div>
+ <div style={{ fontSize:9, color:"#888" }}>Subscriber name + address pre-printed on each flag</div>
+ </div>
+ <div style={{ background:"#e8f0fb", border:"1px solid #c8d6ee", borderRadius:3, padding:"12px 14px" }}>
+ <div style={{ fontSize:13, fontWeight:700, color:"#1a3a6b", marginBottom:4 }}>Flag Plaques</div>
+ <div style={{ fontSize:10, color:"#666", marginBottom:6 }}>From $149 / 10 plaques</div>
+ <div style={{ fontSize:9, color:"#888" }}>Premium aluminum · Club name + subscriber engraved</div>
+ </div>
+ </div>
+ <div style={{ display:"flex", gap:10 }}>
+ <button onClick={() => { setShowUpsell(false); go("flags"); setFlagTab("accessories"); }} style={{ flex:1, ...T.btnP, padding:"10px 0", fontSize:12 }}>View Accessories</button>
+ <button onClick={() => setShowUpsell(false)} style={{ flex:1, ...T.btnS, padding:"10px 0", fontSize:12 }}>Not Now</button>
+ </div>
+ </div>
+ </Modal>
+ )}
+
+ {/* ══ FLAG PREVIEW ══ */}
+ {previewProduct && (
+ <Modal onClose={() => setPreviewProduct(null)}>
+ <div style={{ background:"#1a3a6b", padding:"12px 16px", borderRadius:"3px 3px 0 0" }}>
+ <div style={{ fontSize:13, fontWeight:700, color:"#fff" }}>{previewProduct.label} — Preview</div>
+ </div>
+ <div style={{ padding:20 }}>
+ {previewProduct.img
+ ? <img src={previewProduct.img} alt={previewProduct.label} style={{ width:"100%", maxHeight:340, objectFit:"cover", borderRadius:4, display:"block", marginBottom:12, filter:previewProduct.sepia?"sepia(.2)":"none" }} />
+ : <div style={{ height:200, background:"#e8f0fb", display:"flex", alignItems:"center", justifyContent:"center", fontSize:80, borderRadius:4, color:"#1a3a6b", fontWeight:700 }}>FLAG</div>
+ }
+ <div style={{ fontSize:11, color:"#555", textAlign:"center", marginBottom:4 }}>{previewProduct.label}</div>
+ <div style={{ fontSize:10, color:"#888", textAlign:"center" }}>{previewProduct.desc}</div>
+ <div style={{ display:"flex", justifyContent:"flex-end", marginTop:16 }}>
+ <button onClick={() => setPreviewProduct(null)} style={T.btnS}>Close</button>
+ </div>
+ </div>
+ </Modal>
+ )}
+
+ {/* ══ PROFILE MODAL ══ */}
+ {showPerso && (
+ <Modal onClose={() => setShowPerso(false)}>
+ <div style={{ background:"#1a3a6b", padding:"14px 18px", borderRadius:"3px 3px 0 0" }}>
+ <div style={{ fontSize:14, fontWeight:700, color:"#fff" }}>Club's Marketing Profile</div>
+ <div style={{ fontSize:10, color:"rgba(255,255,255,.7)", marginTop:3 }}>These fields auto-fill all products, marketing materials, and design requests.</div>
+ </div>
+ <div style={{ padding:"18px 20px", maxHeight:"72vh", overflowY:"auto" }}>
+ <div style={{ fontSize:10, fontWeight:700, color:"#1a3a6b", textTransform:"uppercase", letterSpacing:".05em", marginBottom:10, paddingBottom:6, borderBottom:"2px solid #e8f0fb" }}>Club Identity</div>
+ <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:16 }}>
+ {[["Club Name","name"],["City & State","city"]].map(([label,key]) => (
+ <div key={key}>
+ <label style={{ fontSize:9, color:"#666", marginBottom:4, display:"block", fontWeight:700, textTransform:"uppercase" }}>{label}</label>
+ <input value={profile[key]||""} onChange={e => setProfile(p => ({...p,[key]:e.target.value}))} style={{ width:"100%", padding:"7px 9px", fontSize:11, border:"1px solid #c8cdd8", borderRadius:3, outline:"none" }} />
+ </div>
+ ))}
+ <div style={{ gridColumn:"1 / -1" }}>
+ <label style={{ fontSize:9, color:"#666", marginBottom:4, display:"block", fontWeight:700, textTransform:"uppercase" }}>Mailing Address</label>
+ <input value={profile.address||""} onChange={e => setProfile(p => ({...p,address:e.target.value}))} style={{ width:"100%", padding:"7px 9px", fontSize:11, border:"1px solid #c8cdd8", borderRadius:3, outline:"none" }} />
+ </div>
+ </div>
+ <div style={{ fontSize:10, fontWeight:700, color:"#1a3a6b", textTransform:"uppercase", letterSpacing:".05em", marginBottom:10, paddingBottom:6, borderBottom:"2px solid #e8f0fb" }}>Contact Information</div>
+ <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:16 }}>
+ {[["Phone Number","phone"],["Email Address","email"],["Website","website"],["Sign-Up URL","url"]].map(([label,key]) => (
+ <div key={key}>
+ <label style={{ fontSize:9, color:"#666", marginBottom:4, display:"block", fontWeight:700, textTransform:"uppercase" }}>{label}</label>
+ <input value={profile[key]||""} onChange={e => setProfile(p => ({...p,[key]:e.target.value}))} style={{ width:"100%", padding:"7px 9px", fontSize:11, border:"1px solid #c8cdd8", borderRadius:3, outline:"none" }} />
+ </div>
+ ))}
+ </div>
+ <div style={{ fontSize:10, fontWeight:700, color:"#1a3a6b", textTransform:"uppercase", letterSpacing:".05em", marginBottom:10, paddingBottom:6, borderBottom:"2px solid #e8f0fb" }}>Logo & Brand Assets</div>
+ <div style={{ marginBottom:12 }}>
+ <label style={{ fontSize:9, color:"#666", marginBottom:6, display:"block", fontWeight:700, textTransform:"uppercase" }}>Club Logo</label>
+ <div style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 12px", border:"1px solid #c8cdd8", borderRadius:3, background:"#f7f8fa" }}>
+ <div style={{ width:40, height:40, borderRadius:3, background:"#e8f0fb", border:"1px solid #c8d6ee", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0, fontSize:8, color:"#1a3a6b", fontWeight:700 }}>LOGO</div>
+ <div style={{ flex:1 }}>
+ <div style={{ fontSize:10, fontWeight:700, color:"#333" }}>{profile.logoName||"No logo uploaded"}</div>
+ <div style={{ fontSize:9, color:profile.logoUploaded?"#27ae60":"#888", marginTop:2 }}>{profile.logoUploaded?"On file — auto-applied to all products":"Upload to auto-apply to all products"}</div>
+ </div>
+ <label style={{ ...T.btnS, cursor:"pointer", whiteSpace:"nowrap", fontSize:9 }}>
+ Upload Logo
+ <input type="file" accept="image/*" style={{ display:"none" }} onChange={e => { if(e.target.files[0]) setProfile(p => ({...p,logoName:e.target.files[0].name,logoUploaded:true})); }} />
+ </label>
+ </div>
+ </div>
+ <div style={{ marginBottom:16 }}>
+ <label style={{ fontSize:9, color:"#666", marginBottom:6, display:"block", fontWeight:700, textTransform:"uppercase" }}>Brand Images (optional)</label>
+ <div style={{ border:"2px dashed #c8cdd8", borderRadius:3, padding:16, textAlign:"center", background:"#fafafa", cursor:"pointer" }} onClick={() => document.getElementById("brand-img-input").click()}>
+ <div style={{ fontSize:10, color:"#888", marginBottom:4 }}>Click to upload photos of your club or community</div>
+ <div style={{ fontSize:9, color:"#bbb" }}>JPG, PNG up to 10MB each</div>
+ <input id="brand-img-input" type="file" accept="image/*" multiple style={{ display:"none" }} onChange={e => { if(e.target.files.length) setProfile(p => ({...p,brandImages:[...(p.brandImages||[]),...Array.from(e.target.files).map(f=>f.name)]})); }} />
+ </div>
+ {profile.brandImages && profile.brandImages.length>0 && (
+ <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:8 }}>
+ {profile.brandImages.map(img => <div key={img} style={{ background:"#e8f0fb", border:"1px solid #c8d6ee", borderRadius:2, padding:"3px 8px", fontSize:9, color:"#1a3a6b" }}>{img}</div>)}
+ </div>
+ )}
+ </div>
+ <div style={{ display:"flex", gap:8, paddingTop:10, borderTop:"1px solid #e8ecf4" }}>
+ <button onClick={() => setShowPerso(false)} style={{ ...T.btnP, flex:1, padding:"9px 0", fontSize:11 }}>Save Changes</button>
+ <button onClick={() => setShowPerso(false)} style={{ ...T.btnS, padding:"9px 14px", fontSize:10 }}>Cancel</button>
+ </div>
+ </div>
+ </Modal>
+ )}
+
+ {/* ══ CUSTOM DESIGN FORM ══ */}
+ {showCustomForm && (
+ <Modal onClose={() => setShowCustomForm(false)}>
+ <div style={{ background:"#1a3a6b", padding:"14px 18px", borderRadius:"3px 3px 0 0" }}>
+ <div style={{ fontSize:13, fontWeight:700, color:"#fff" }}>Add Design Item</div>
+ <div style={{ fontSize:10, color:"rgba(255,255,255,.7)", marginTop:2 }}>Describe one piece of marketing material</div>
+ </div>
+ <div style={{ padding:"18px 20px" }}>
+ <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:10, marginBottom:10 }}>
+ <div>
+ <label style={{ fontSize:9, color:"#666", marginBottom:4, display:"block", fontWeight:700, textTransform:"uppercase" }}>Project Type</label>
+ <select value={customForm.type} onChange={e => setCustomForm(f => ({...f,type:e.target.value}))} style={{ width:"100%", padding:"7px 9px", fontSize:11, border:"1px solid #c8cdd8", borderRadius:3 }}>
+ {["Postcard (4x6 or 6x9)","Door Hanger","Yard / Lawn Sign","Flyer (8.5x11)","Retractable Banner","Social Media Pack","Email Template","Full Campaign"].map(t => <option key={t}>{t}</option>)}
+ </select>
+ </div>
+ <div>
+ <label style={{ fontSize:9, color:"#666", marginBottom:4, display:"block", fontWeight:700, textTransform:"uppercase" }}>Delivery Format</label>
+ <select value={customForm.format} onChange={e => setCustomForm(f => ({...f,format:e.target.value}))} style={{ width:"100%", padding:"7px 9px", fontSize:11, border:"1px solid #c8cdd8", borderRadius:3 }}>
+ {["Digital only","Print & Ship"].map(t => <option key={t}>{t}</option>)}
+ </select>
+ </div>
+ <div>
+ <label style={{ fontSize:9, color:"#666", marginBottom:4, display:"block", fontWeight:700, textTransform:"uppercase" }}>Print Quantity (approx.)</label>
+ <input value={customForm.qty} onChange={e => setCustomForm(f => ({...f,qty:e.target.value}))} placeholder="e.g. 500, 1000, or leave blank" style={{ width:"100%", padding:"7px 9px", fontSize:11, border:"1px solid #c8cdd8", borderRadius:3 }} />
+ </div>
+ <div style={{ gridColumn:"1 / -1" }}>
+ <label style={{ fontSize:9, color:"#666", marginBottom:4, display:"block", fontWeight:700, textTransform:"uppercase" }}>Describe Your Project</label>
+ <textarea value={customForm.notes} onChange={e => setCustomForm(f => ({...f,notes:e.target.value}))} placeholder="Include goals, audience, tone, holidays, QR code needs..." style={{ width:"100%", padding:"7px 9px", fontSize:11, border:"1px solid #c8cdd8", borderRadius:3, height:80, resize:"none", fontFamily:"Arial,sans-serif" }} />
+ </div>
+ </div>
+ <div style={{ background:"#e8f0fb", border:"1px solid #c8d6ee", borderRadius:3, padding:"8px 12px", marginBottom:14, fontSize:9, color:"#1a3a6b" }}>
+ <strong>Auto-applied:</strong> {profile.name} · {profile.city} · Logo on file
+ </div>
+ <div style={{ display:"flex", gap:8 }}>
+ <button onClick={() => { if(!customForm.type) return; setCustomItems(prev => [...prev,{...customForm}]); setCustomForm({type:"Flyer (8.5x11)",qty:"",format:"Digital only",notes:""}); setShowCustomForm(false); }} style={{ ...T.btnP, flex:1, padding:"9px 0", fontSize:11 }}>Add to Brief</button>
+ <button onClick={() => setShowCustomForm(false)} style={{ ...T.btnS, padding:"9px 14px" }}>Cancel</button>
+ </div>
+ </div>
+ </Modal>
+ )}
+
+ </div>
+ );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<PlatformStore />);
+</script>
+</body>
+</html>
